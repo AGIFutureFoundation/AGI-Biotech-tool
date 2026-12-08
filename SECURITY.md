@@ -37,7 +37,8 @@ token" hole, but tokens will not validate across a restart or between worker pro
 **Most API routes are unauthenticated.** `server/server.py` requires a bearer token only for the
 project, report, paper, agent, workflow, voice, immersive-scene and stream routes; everything else —
 structure loading, docking, simulation, file ingestion, the BigQuery panel — is open to whoever can
-reach the port. The BigQuery endpoint only runs its two fixed, parametrized presets and rejects
+reach the port. The token-gated routes are not an access boundary either: `POST /api/auth/register`
+needs no token, so anyone who can reach the port can create a researcher account and use them. The BigQuery endpoint only runs its two fixed, parametrized presets and rejects
 caller-supplied SQL, but the request body still chooses the billing project (`project`: any project
 the server's Google Cloud credentials can bill) and the byte limit (`maxBytes`: default 20 GB, no
 server-side ceiling). Anyone who can reach the port can run those presets at your expense.
