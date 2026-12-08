@@ -19,26 +19,29 @@ reassurance above.
 These are current, verified properties of the code, not hypotheticals. None of them is a problem on
 a laptop you control. All of them are a problem on a shared or public network.
 
-**The server listens on every interface by default.** `server/server.py` defaults to
-`--host 0.0.0.0`, and the WebSocket streaming server does the same. Anyone who can reach your
-machine's port 8000 gets the workspace — this is deliberate, because it is how a headset on the
-same Wi-Fi connects, but it means an untrusted network exposes the app. Pass `--host 127.0.0.1` if
-you do not need the LAN.
+**Listening on the LAN is opt-in.** `server/server.py` and its WebSocket streaming server bind
+`127.0.0.1` by default. Passing `--host 0.0.0.0` is how a headset on the same Wi-Fi connects, but
+then anyone who can reach port 8000 gets the workspace, so do it only on a network you trust.
 
-**Authentication is a demo stub, not authentication.** `server/auth.py`'s `authenticate_user()`
-ignores the password argument entirely: it returns a valid JWT for any email already present in the
-in-memory user store, and its own docstring says "In production, use bcrypt". There is no password
-storage, and the user store does not survive a restart. Do not put this behind a public address and
-do not treat its roles as a security boundary.
+**The user store is in-memory only.** `server/auth.py` hashes passwords with scrypt and checks
+them with a constant-time comparison, so a correct password is required to sign in. But `USERS_DB`
+is a plain module-level dict: it does not survive a restart, and there is no persistent account
+storage. Do not treat it as a durable identity system.
 
-**`JWT_SECRET` has a default.** `server/auth.py` reads `os.getenv('JWT_SECRET',
-'dev-secret-change-in-production')`. Tokens are HS256. Deployed without that variable set, the
-signing key is a published constant and anyone can mint an admin token. If you ever run this
-anywhere but localhost, set `JWT_SECRET` to a long random value first.
+**`JWT_SECRET` should still be set explicitly before you deploy.** `server/auth.py` no longer ships
+a published fallback key (`dev-secret-change-in-production`); if the variable is unset it generates
+a random key per process and prints a warning instead. That closes the "anyone can mint an admin
+token" hole, but tokens will not validate across a restart or between worker processes unless
+`JWT_SECRET` is set to the same value everywhere. Tokens are HS256.
 
-**Most API routes are unauthenticated.** Only two handlers in `server/server.py` call the token
-check; everything else — structure loading, docking, simulation, file ingestion, the BigQuery
-panel — is open to whoever can reach the port.
+**Most API routes are unauthenticated.** `server/server.py` requires a bearer token only for the
+project, report, paper, agent, workflow, voice, immersive-scene and stream routes; everything else —
+structure loading, docking, simulation, file ingestion, the BigQuery panel — is open to whoever can
+reach the port. The token-gated routes are not an access boundary either: `POST /api/auth/register`
+needs no token, so anyone who can reach the port can create a researcher account and use them. The BigQuery endpoint only runs its two fixed, parametrized presets and rejects
+caller-supplied SQL, but the request body still chooses the billing project (`project`: any project
+the server's Google Cloud credentials can bill) and the byte limit (`maxBytes`: default 20 GB, no
+server-side ceiling). Anyone who can reach the port can run those presets at your expense.
 
 **The workspace is drivable from outside.** The agent command channel lets any HTTP client dispatch
 tool calls into connected browser sessions. Combined with the two points above, reaching the port
@@ -76,8 +79,9 @@ window to respond before publishing. There is no bug bounty.
 
 ## Out of scope
 
-- The absence of real authentication, and the `JWT_SECRET` default. Both are documented above; a
-  report that restates them adds nothing, though a patch fixing them is welcome.
+- The hazards documented above (in-memory user store, unauthenticated routes, an unset
+  `JWT_SECRET`, `--host 0.0.0.0`) as described there. A report that restates them adds nothing,
+  though a patch fixing them is welcome; a flaw in how passwords or tokens are checked is in scope.
 - Anything that requires an attacker to already be running code as your user.
 - Denial of service against a server you started yourself on your own machine.
 - Vulnerabilities in the public databases the app queries. Report those to their operators.
