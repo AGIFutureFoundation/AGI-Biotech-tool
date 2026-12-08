@@ -19,11 +19,9 @@ reassurance above.
 These are current, verified properties of the code, not hypotheticals. None of them is a problem on
 a laptop you control. All of them are a problem on a shared or public network.
 
-**The server listens on every interface by default.** `server/server.py` defaults to
-`--host 0.0.0.0`, and the WebSocket streaming server does the same. Anyone who can reach your
-machine's port 8000 gets the workspace — this is deliberate, because it is how a headset on the
-same Wi-Fi connects, but it means an untrusted network exposes the app. Pass `--host 127.0.0.1` if
-you do not need the LAN.
+**Listening on the LAN is opt-in.** `server/server.py` and its WebSocket streaming server bind
+`127.0.0.1` by default. Passing `--host 0.0.0.0` is how a headset on the same Wi-Fi connects, but
+then anyone who can reach port 8000 gets the workspace, so do it only on a network you trust.
 
 **The user store is in-memory only.** `server/auth.py` hashes passwords with scrypt and checks
 them with a constant-time comparison, so a correct password is required to sign in. But `USERS_DB`
@@ -79,8 +77,9 @@ window to respond before publishing. There is no bug bounty.
 
 ## Out of scope
 
-- The absence of real authentication, and the `JWT_SECRET` default. Both are documented above; a
-  report that restates them adds nothing, though a patch fixing them is welcome.
+- The hazards documented above (in-memory user store, unauthenticated routes, an unset
+  `JWT_SECRET`, `--host 0.0.0.0`) as described there. A report that restates them adds nothing,
+  though a patch fixing them is welcome; a flaw in how passwords or tokens are checked is in scope.
 - Anything that requires an attacker to already be running code as your user.
 - Denial of service against a server you started yourself on your own machine.
 - Vulnerabilities in the public databases the app queries. Report those to their operators.
