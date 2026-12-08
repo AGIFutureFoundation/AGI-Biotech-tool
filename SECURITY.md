@@ -36,9 +36,10 @@ a random key per process and prints a warning instead. That closes the "anyone c
 token" hole, but tokens will not validate across a restart or between worker processes unless
 `JWT_SECRET` is set to the same value everywhere. Tokens are HS256.
 
-**Most API routes are unauthenticated.** Only the project-access handlers in `server/server.py` call
-the token check; everything else — structure loading, docking, simulation, file ingestion, the
-BigQuery panel — is open to whoever can reach the port. The BigQuery endpoint only runs its two
+**Most API routes are unauthenticated.** `server/server.py` requires a bearer token only for the
+project, report, paper, agent, workflow, voice, immersive-scene and stream routes; everything else —
+structure loading, docking, simulation, file ingestion, the BigQuery panel — is open to whoever can
+reach the port. The BigQuery endpoint only runs its two
 fixed, parametrized presets and rejects caller-supplied SQL, but each query is still billed to the
 server's Google Cloud project, up to the caller-chosen `maxBytes`.
 
